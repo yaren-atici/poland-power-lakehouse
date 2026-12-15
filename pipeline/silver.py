@@ -17,6 +17,7 @@ def latest_publication(df, key):
     comment="Demand and generation of the Polish power system in MW, one row per 15 minutes",
 )
 @dp.expect_or_drop("has_interval", "interval_start_utc IS NOT NULL")
+@dp.expect("has_local_time", "interval_start_local IS NOT NULL")
 @dp.expect_or_drop("demand_present", "demand_mw IS NOT NULL")
 @dp.expect("demand_in_range", "demand_mw BETWEEN 8000 AND 35000")
 @dp.expect("wind_not_negative", "wind_mw >= 0")
@@ -28,7 +29,6 @@ def generation():
     return (
         raw.select(
             (interval_end - F.expr("INTERVAL 15 MINUTES")).alias("interval_start_utc"),
-            (F.to_timestamp("dtime") - F.expr("INTERVAL 15 MINUTES")).alias("interval_start_local"),
             F.to_date("business_date").alias("business_date"),
             F.col("demand").alias("demand_mw"),
             F.col("wi").alias("wind_mw"),
@@ -37,6 +37,7 @@ def generation():
             (F.col("swm_p") + F.col("swm_np")).alias("cross_border_mw"),
             F.col("publication_ts_utc").alias("published_at_utc"),
         )
+        .withColumn("interval_start_local", F.from_utc_timestamp("interval_start_utc", "Europe/Warsaw"))
         .withColumn("thermal_other_mw", F.col("generation_mw") - F.col("wind_mw") - F.col("solar_mw"))
     )
 

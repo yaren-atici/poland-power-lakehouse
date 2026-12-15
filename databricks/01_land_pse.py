@@ -45,6 +45,6 @@ for report in REPORTS:
         with open(f"{target_dir}/{name}", "w", encoding="utf-8") as f:
             f.write(content)
         copied += 1
-        print(f"landed {report}/{name}")
 
 print(f"new files: {copied}")
+print({report: len(os.listdir(f"{LANDING}/{report}")) for report in REPORTS})

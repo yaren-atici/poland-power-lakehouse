@@ -95,6 +95,25 @@ def test_daily_summary(tables):
     assert round(day.wind_solar_share, 4) == round(3000 / 17100, 4)
 
 
+def test_local_time_on_the_day_clocks_go_back(spark):
+    import silver
+    rows, _ = pse_rows("2026-10-25", 100, 2)
+    for row in rows:
+        if "02:" in row["dtime"]:
+            row["dtime"] = row["dtime"].replace(":00", ":00a")
+    frames = {"workspace.bronze.pse_generation": spark.createDataFrame(rows)}
+
+    class Reader:
+        def table(self, name):
+            return frames[name]
+
+    builtins.spark = type("FakeSpark", (), {"read": Reader()})()
+    gen = silver.generation()
+    assert gen.count() == 100
+    assert gen.filter("interval_start_local IS NULL").count() == 0
+    assert gen.select("interval_start_local").distinct().count() == 96
+
+
 def test_data_quality_counts_expected_intervals(tables):
     row = tables["workspace.gold.data_quality_daily"].first()
     assert row.expected_intervals == 96
