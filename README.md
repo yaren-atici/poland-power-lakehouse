@@ -87,7 +87,7 @@ tests/                       pytest tests for the download script and the pipeli
 2. Run `databricks/00_setup`, then `01_land_pse` and `02_land_weather`.
 3. Create a Lakeflow pipeline called `poland-power-pipeline` with the files in `pipeline/` as source code and run it.
 4. Run `03_wind_forecast`.
-5. Run `04_create_job` to create the daily job `poland-power-daily`.
+5. Run `04_create_job` with the pipeline id to create the daily job `poland-power-daily`.
 6. Import the dashboard from `dashboards/`.
 
 To download PSE data locally:
