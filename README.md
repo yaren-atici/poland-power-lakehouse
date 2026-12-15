@@ -1,23 +1,97 @@
 # Poland Power Lakehouse
 
-A data platform that follows the Polish power grid every day: where the electricity came from, how green it was, and when it was cheapest.
+A data platform on Databricks that follows the Polish power grid every day: how much electricity the country used, how much of it came from wind and solar, what it cost, and how the weather drove it.
+
+I built it to learn how a Lakehouse works on a real cloud platform, end to end: ingestion, medallion layers, data quality rules, scheduled jobs and a dashboard. Everything runs on free tools.
 
 Work in progress.
 
-## How the data flows
+## Architecture
 
-1. A GitHub Actions workflow downloads yesterday's reports from the PSE API every morning and saves them in `data/pse/`.
-2. Databricks reads the files and builds bronze, silver and gold tables.
+```
+PSE API ──> GitHub Actions (daily) ──> data/pse/*.json in this repo
+                                              │
+Open-Meteo API ─────────────────────┐         │
+                                    v         v
+                     Databricks landing volume (raw JSON)
+                                    │
+                         Lakeflow pipeline
+              bronze (Auto Loader) -> silver (cleaned, expectations) -> gold
+                                    │
+                         Dashboard and analysis
+```
+
+Databricks Free Edition can only reach a short list of websites, and the PSE API is not one of them. That is why a GitHub Actions workflow downloads the PSE reports every morning and commits them to this repo, and Databricks reads them from GitHub.
 
 ## Data sources
 
-- PSE (Polskie Sieci Elektroenergetyczne), https://api.raporty.pse.pl: demand, wind and solar generation, and the market price, every 15 minutes.
-- Open-Meteo, https://open-meteo.com: weather data.
+| Source | What | Frequency |
+| --- | --- | --- |
+| [PSE](https://api.raporty.pse.pl) report `his-wlk-cal` | demand, wind and solar generation, total generation, cross-border exchange (MW) | every 15 minutes |
+| [PSE](https://api.raporty.pse.pl) report `rce-pln` | market price of electricity, RCE (PLN/MWh) | every 15 minutes |
+| [Open-Meteo](https://open-meteo.com) | temperature, wind speed at 100 m, solar radiation, cloud cover for Gdańsk, Szczecin, Poznań, Warsaw and Kraków | hourly |
 
-## Run locally
+PSE data are public reports of Polskie Sieci Elektroenergetyczne S.A. Weather data by Open-Meteo.com (CC BY 4.0).
+
+## Tables
+
+All tables are in Unity Catalog, catalog `workspace`.
+
+| Layer | Table | Description |
+| --- | --- | --- |
+| bronze | `pse_generation`, `pse_price`, `weather` | raw files loaded with Auto Loader |
+| silver | `generation` | one row per 15 minutes, latest publication only, thermal and other = total generation minus wind and solar |
+| silver | `price` | one row per 15 minutes |
+| silver | `weather` | one row per place and hour, newest download kept |
+| gold | `energy_15min` | generation, demand and price together, share of wind and solar, residual load |
+| gold | `daily_summary` | energy per day in MWh, share of wind and solar, average, min and max price, negative price intervals |
+| gold | `hourly_profile` | average day by month and hour |
+| gold | `hourly_weather_energy` | hourly power data next to the weather |
+| gold | `data_quality_daily` | intervals received against intervals expected for every day |
+
+## Data quality
+
+The silver tables use Lakeflow expectations. Rows without a timestamp or a value are dropped, and values outside a sensible range (for example demand outside 8 000 to 35 000 MW, or negative wind generation) are counted and shown in the pipeline UI.
+
+`gold.data_quality_daily` checks that every day is complete. A normal day has 96 quarter hours, but the day the clocks move forward has 92 and the day they move back has 100, so the expected number is calculated from the Warsaw time zone.
+
+## Project structure
+
+```
+ingest/fetch_pse.py          downloads PSE reports (runs in GitHub Actions)
+.github/workflows/           daily download and CI
+databricks/00_setup.py       schemas and the landing volume
+databricks/01_land_pse.py    copies new PSE files from GitHub to the volume
+databricks/02_land_weather.py downloads weather to the volume
+pipeline/                    Lakeflow pipeline: bronze, silver, gold
+tests/                       pytest tests for the download script and the pipeline logic
+```
+
+## Run it yourself
+
+1. Create a free Databricks account (Free Edition) and add this repo as a Git folder.
+2. Run `databricks/00_setup`, then `01_land_pse` and `02_land_weather`.
+3. Create a Lakeflow pipeline with the files in `pipeline/` as source code and run it.
+
+To download PSE data locally:
 
 ```
 pip install -r requirements.txt
 python ingest/fetch_pse.py 2026-12-01 2026-12-14
+```
+
+Tests (the pipeline tests need Java 17):
+
+```
+pip install -r requirements-dev.txt
 python -m pytest -q
 ```
+
+## Roadmap
+
+- [x] Daily download of PSE data with GitHub Actions, backfill of 2026
+- [x] Landing volume and weather download
+- [x] Lakeflow pipeline with bronze, silver and gold tables and expectations
+- [ ] Daily Databricks job
+- [ ] Dashboard
+- [ ] Wind generation forecast from the weather

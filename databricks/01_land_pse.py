@@ -1,9 +1,7 @@
 # Databricks notebook source
 # MAGIC %md
 # MAGIC # 01 Land PSE files
-# MAGIC The PSE API is not reachable from Databricks Free Edition, so a GitHub Actions
-# MAGIC workflow saves the daily files in the repo. This notebook copies new files
-# MAGIC from GitHub into the landing volume.
+# MAGIC Copies new PSE files from the GitHub repo into the landing volume.
 
 # COMMAND ----------
 
@@ -19,7 +17,6 @@ REPORTS = ["his-wlk-cal", "rce-pln"]
 # COMMAND ----------
 
 def list_github_files(folder):
-    """Returns (name, download_url) for every JSON file in a folder of the repo."""
     url = f"https://api.github.com/repos/{GITHUB_REPO}/contents/{folder}"
     response = requests.get(url, timeout=30)
     if response.status_code == 404:
@@ -30,7 +27,6 @@ def list_github_files(folder):
         if item["type"] == "file" and item["name"].endswith(".json"):
             files.append((item["name"], item["download_url"]))
         elif item["type"] == "dir":
-            # data is split by year: data/pse/<report>/<year>/<date>.json
             files.extend(list_github_files(item["path"]))
     return files
 

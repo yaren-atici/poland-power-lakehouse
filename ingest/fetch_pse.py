@@ -1,9 +1,4 @@
-"""Download daily reports from the PSE API and save them as JSON files.
-
-Usage:
-    python ingest/fetch_pse.py                         # yesterday
-    python ingest/fetch_pse.py 2026-12-01 2026-12-14   # a range of days
-"""
+"""Usage: python ingest/fetch_pse.py [first_day] [last_day]"""
 
 import json
 import sys
@@ -15,8 +10,6 @@ import requests
 
 BASE_URL = "https://api.raporty.pse.pl/api"
 
-# his-wlk-cal: demand and generation (wind, solar, thermal) every 15 minutes
-# rce-pln: market price of electricity in PLN/MWh every 15 minutes
 REPORTS = ["his-wlk-cal", "rce-pln"]
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data" / "pse"
@@ -39,7 +32,6 @@ def days_between(start, end):
 def fetch_report(report, day):
     url = f"{BASE_URL}/{report}?$filter=business_date eq '{day.isoformat()}'"
     rows = []
-    # the API returns pages, so we follow nextLink until there is none
     while url:
         response = requests.get(url, timeout=30)
         response.raise_for_status()
@@ -72,7 +64,6 @@ def main(args):
         for report in REPORTS:
             rows = fetch_report(report, day)
             if not rows:
-                # data is published the next morning, so an empty day is a problem
                 print(f"{report} {day}: no rows")
                 failed = True
                 continue
