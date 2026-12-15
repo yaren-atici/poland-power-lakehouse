@@ -1,0 +1,54 @@
+name: Fetch PSE data
+
+on:
+  schedule:
+    # every day at 05:23 UTC, after PSE publishes the previous day
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+    inputs:
+      start_date:
+        description: "First day (YYYY-MM-DD), empty = yesterday"
+        required: false
+      end_date:
+        description: "Last day (YYYY-MM-DD), empty = same as first day"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install requirements
+        run: pip install -r requirements.txt
+
+      - name: Download reports
+        run: |
+          START="${{ github.event.inputs.start_date }}"
+          END="${{ github.event.inputs.end_date }}"
+          if [ -z "$START" ]; then
+            python ingest/fetch_pse.py
+          elif [ -z "$END" ]; then
+            python ingest/fetch_pse.py "$START"
+          else
+            python ingest/fetch_pse.py "$START" "$END"
+          fi
+
+      - name: Commit new files
+        run: |
+          git config user.name "Yaren Atıcı"
+          git config user.email "${{ vars.GIT_EMAIL }}"
+          git add data/pse
+          if git diff --cached --quiet; then
+            echo "No new data"
+          else
+            git commit -m "Add PSE data"
+            git push
+          fi
