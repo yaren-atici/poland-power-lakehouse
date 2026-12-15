@@ -4,7 +4,19 @@ A data platform on Databricks that follows the Polish power grid every day: how 
 
 I built it to learn how a Lakehouse works on a real cloud platform, end to end: ingestion, medallion layers, data quality rules, scheduled jobs and a dashboard. Everything runs on free tools.
 
-Work in progress.
+## What the data shows
+
+Polish power grid from 1 January to 14 December 2026, 348 days, every day complete.
+
+![Findings](docs/findings.png)
+
+- **More wind and solar means cheaper electricity.** On days when wind and solar covered less than 10% of demand, the average price was 963 PLN/MWh. Above 50% it was 308 PLN/MWh. The correlation between the share and the daily price is -0.59.
+- **Solar shapes the day.** On an average day the cheapest hour is 12:00 (402 PLN/MWh), when solar is at its peak, and the most expensive is 19:00 (956 PLN/MWh), right after sunset. The evening price is more than twice the midday price.
+- **Negative prices happen at lunchtime in spring.** There were 1340 quarter hours with a negative price, 84% of them between 10:00 and 16:00, and the most in April (390). In November and December there was only one.
+- **Solar overtook wind over the year.** Solar covered 14.6% of demand and wind 13.5%. In June solar alone covered 24.9%, in December only 2.4%, which is one reason why December was the most expensive month (1289 PLN/MWh on average).
+- **The wind forecast works.** The model is wrong by 1034 MW on average on the last 30 days, compared with 2374 MW for always guessing the average.
+
+These are averages over one year, so they show patterns, not causes. The queries are in `databricks/05_analysis.py`.
 
 ## Architecture
 
@@ -76,10 +88,24 @@ databricks/01_land_pse.py    copies new PSE files from GitHub to the volume
 databricks/02_land_weather.py downloads weather to the volume
 databricks/03_wind_forecast.py wind forecast with scikit-learn and MLflow
 databricks/04_create_job.py  creates the daily job with the Databricks SDK
+databricks/05_analysis.py    SQL analysis behind the findings above
+databricks.yml, resources/   the same pipeline and job as a Databricks Asset Bundle
+docs/                        images for this README
 pipeline/                    Lakeflow pipeline: bronze, silver, gold
 dashboards/                  AI/BI dashboard
 tests/                       pytest tests for the download script and the pipeline logic
 ```
+
+## Asset Bundle
+
+`databricks.yml` and `resources/` describe the pipeline and the daily job as code, so the whole setup can be deployed to another workspace with the Databricks CLI:
+
+```
+databricks bundle validate
+databricks bundle deploy -t dev
+```
+
+The `dev` target runs in development mode, so the job schedule is paused and the names get a prefix. `04_create_job.py` does the same for the job from inside a notebook.
 
 ## Run it yourself
 
@@ -112,4 +138,5 @@ python -m pytest -q
 - [x] Daily Databricks job
 - [x] Dashboard
 - [x] Wind generation forecast from the weather
+- [x] Analysis of the first year and Asset Bundle
 - [ ] Use the wind forecast as a feature for a price forecast

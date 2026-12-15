@@ -1,0 +1,10 @@
+resources:
+  pipelines:
+    poland_power_pipeline:
+      name: poland-power-pipeline
+      catalog: workspace
+      schema: default
+      serverless: true
+      libraries:
+        - glob:
+            include: ../pipeline/**

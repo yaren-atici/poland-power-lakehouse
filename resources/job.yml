@@ -1,0 +1,32 @@
+resources:
+  jobs:
+    poland_power_daily:
+      name: poland-power-daily
+      max_concurrent_runs: 1
+      schedule:
+        quartz_cron_expression: "0 41 7 * * ?"
+        timezone_id: Europe/Warsaw
+      email_notifications:
+        on_failure:
+          - ${workspace.current_user.userName}
+      tasks:
+        - task_key: land_pse
+          notebook_task:
+            notebook_path: ../databricks/01_land_pse.py
+
+        - task_key: land_weather
+          notebook_task:
+            notebook_path: ../databricks/02_land_weather.py
+
+        - task_key: refresh_pipeline
+          depends_on:
+            - task_key: land_pse
+            - task_key: land_weather
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.poland_power_pipeline.id}
+
+        - task_key: wind_forecast
+          depends_on:
+            - task_key: refresh_pipeline
+          notebook_task:
+            notebook_path: ../databricks/03_wind_forecast.py

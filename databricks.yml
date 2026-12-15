@@ -1,0 +1,10 @@
+bundle:
+  name: poland-power-lakehouse
+
+include:
+  - resources/*.yml
+
+targets:
+  dev:
+    mode: development
+    default: true

@@ -223,7 +223,7 @@
                   "fieldName": "sum(negative_price_intervals)",
                   "displayName": "Quarter hours with a negative price",
                   "format": {
-                    "type": "number",
+                    "type": "number-plain",
                     "decimalPlaces": {
                       "type": "max",
                       "places": 0
