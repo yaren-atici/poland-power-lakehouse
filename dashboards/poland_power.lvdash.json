@@ -1,0 +1,677 @@
+{
+  "datasets": [
+    {
+      "name": "ds_daily",
+      "displayName": "Daily summary",
+      "queryLines": [
+        "SELECT business_date, wind_solar_share, avg_price_pln_mwh, negative_price_intervals ",
+        "FROM workspace.gold.daily_summary ",
+        "ORDER BY business_date "
+      ]
+    },
+    {
+      "name": "ds_monthly_mix",
+      "displayName": "Monthly energy mix",
+      "queryLines": [
+        "SELECT date_trunc('MONTH', business_date) AS month, 'Wind' AS source, sum(wind_mwh) / 1000 AS gwh FROM workspace.gold.daily_summary GROUP BY 1 ",
+        "UNION ALL ",
+        "SELECT date_trunc('MONTH', business_date), 'Solar', sum(solar_mwh) / 1000 FROM workspace.gold.daily_summary GROUP BY 1 ",
+        "UNION ALL ",
+        "SELECT date_trunc('MONTH', business_date), 'Thermal and other', sum(thermal_other_mwh) / 1000 FROM workspace.gold.daily_summary GROUP BY 1 "
+      ]
+    },
+    {
+      "name": "ds_price_by_hour",
+      "displayName": "Price by hour and season",
+      "queryLines": [
+        "SELECT hour_local, ",
+        "  CASE WHEN month(month) IN (12, 1, 2) THEN 'Winter' ",
+        "       WHEN month(month) IN (3, 4, 5) THEN 'Spring' ",
+        "       WHEN month(month) IN (6, 7, 8) THEN 'Summer' ",
+        "       ELSE 'Autumn' END AS season, ",
+        "  avg(avg_price_pln_mwh) AS avg_price_pln_mwh ",
+        "FROM workspace.gold.hourly_profile ",
+        "GROUP BY 1, 2 ",
+        "ORDER BY 1 "
+      ]
+    },
+    {
+      "name": "ds_wind_weather",
+      "displayName": "Wind speed and wind generation",
+      "queryLines": [
+        "SELECT north_wind_speed_kmh, wind_mw ",
+        "FROM workspace.gold.hourly_weather_energy ",
+        "WHERE north_wind_speed_kmh IS NOT NULL "
+      ]
+    },
+    {
+      "name": "ds_forecast",
+      "displayName": "Wind forecast",
+      "queryLines": [
+        "SELECT hour_utc, predicted_wind_mw ",
+        "FROM workspace.gold.wind_forecast ",
+        "ORDER BY hour_utc "
+      ]
+    },
+    {
+      "name": "ds_quality",
+      "displayName": "Data quality",
+      "queryLines": [
+        "SELECT business_date, generation_intervals, price_intervals, expected_intervals, is_complete ",
+        "FROM workspace.gold.data_quality_daily ",
+        "ORDER BY business_date DESC ",
+        "LIMIT 14 "
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "overview",
+      "displayName": "Overview",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Poland Power Lakehouse"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "subtitle",
+            "multilineTextboxSpec": {
+              "lines": [
+                "Polish power grid in 2026: where the electricity came from, what it cost and how the weather drove it. Data: PSE and Open-Meteo."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 12,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_share",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_daily",
+                  "fields": [
+                    {
+                      "name": "avg(wind_solar_share)",
+                      "expression": "AVG(`wind_solar_share`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(wind_solar_share)",
+                  "displayName": "Average share of wind and solar",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Average share of wind and solar",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_price",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_daily",
+                  "fields": [
+                    {
+                      "name": "avg(avg_price_pln_mwh)",
+                      "expression": "AVG(`avg_price_pln_mwh`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(avg_price_pln_mwh)",
+                  "displayName": "Average price (PLN/MWh)",
+                  "format": {
+                    "type": "number",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Average price (PLN/MWh)",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_negative",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_daily",
+                  "fields": [
+                    {
+                      "name": "sum(negative_price_intervals)",
+                      "expression": "SUM(`negative_price_intervals`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(negative_price_intervals)",
+                  "displayName": "Quarter hours with a negative price",
+                  "format": {
+                    "type": "number",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Quarter hours with a negative price",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 2,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "daily_share",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_daily",
+                  "fields": [
+                    {
+                      "name": "business_date",
+                      "expression": "`business_date`"
+                    },
+                    {
+                      "name": "sum(wind_solar_share)",
+                      "expression": "SUM(`wind_solar_share`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "business_date",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Day"
+                },
+                "y": {
+                  "fieldName": "sum(wind_solar_share)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Share of wind and solar",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Share of demand covered by wind and solar",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "daily_price",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_daily",
+                  "fields": [
+                    {
+                      "name": "business_date",
+                      "expression": "`business_date`"
+                    },
+                    {
+                      "name": "sum(avg_price_pln_mwh)",
+                      "expression": "SUM(`avg_price_pln_mwh`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "business_date",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Day"
+                },
+                "y": {
+                  "fieldName": "sum(avg_price_pln_mwh)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "PLN/MWh"
+                }
+              },
+              "frame": {
+                "title": "Average daily price",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 5,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "monthly_mix",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_monthly_mix",
+                  "fields": [
+                    {
+                      "name": "month",
+                      "expression": "`month`"
+                    },
+                    {
+                      "name": "source",
+                      "expression": "`source`"
+                    },
+                    {
+                      "name": "sum(gwh)",
+                      "expression": "SUM(`gwh`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "month",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Month"
+                },
+                "y": {
+                  "fieldName": "sum(gwh)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "GWh"
+                },
+                "color": {
+                  "fieldName": "source",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Source"
+                }
+              },
+              "frame": {
+                "title": "Generation by source",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "price_by_hour",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_price_by_hour",
+                  "fields": [
+                    {
+                      "name": "hour_local",
+                      "expression": "`hour_local`"
+                    },
+                    {
+                      "name": "season",
+                      "expression": "`season`"
+                    },
+                    {
+                      "name": "sum(avg_price_pln_mwh)",
+                      "expression": "SUM(`avg_price_pln_mwh`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "hour_local",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Hour (Warsaw time)"
+                },
+                "y": {
+                  "fieldName": "sum(avg_price_pln_mwh)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "PLN/MWh"
+                },
+                "color": {
+                  "fieldName": "season",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Season"
+                }
+              },
+              "frame": {
+                "title": "Average price by hour of the day",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 10,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "wind_scatter",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_wind_weather",
+                  "fields": [
+                    {
+                      "name": "north_wind_speed_kmh",
+                      "expression": "`north_wind_speed_kmh`"
+                    },
+                    {
+                      "name": "wind_mw",
+                      "expression": "`wind_mw`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "scatter",
+              "encodings": {
+                "x": {
+                  "fieldName": "north_wind_speed_kmh",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Wind speed at 100 m in the north (km/h)"
+                },
+                "y": {
+                  "fieldName": "wind_mw",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Wind generation (MW)"
+                }
+              },
+              "frame": {
+                "title": "Wind speed against wind generation, hourly",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 15,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "wind_forecast",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_forecast",
+                  "fields": [
+                    {
+                      "name": "hour_utc",
+                      "expression": "`hour_utc`"
+                    },
+                    {
+                      "name": "sum(predicted_wind_mw)",
+                      "expression": "SUM(`predicted_wind_mw`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "hour_utc",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Hour (UTC)"
+                },
+                "y": {
+                  "fieldName": "sum(predicted_wind_mw)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "MW"
+                }
+              },
+              "frame": {
+                "title": "Wind generation forecast for the next two days",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 15,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "quality_table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_quality",
+                  "fields": [
+                    {
+                      "name": "business_date",
+                      "expression": "`business_date`"
+                    },
+                    {
+                      "name": "generation_intervals",
+                      "expression": "`generation_intervals`"
+                    },
+                    {
+                      "name": "price_intervals",
+                      "expression": "`price_intervals`"
+                    },
+                    {
+                      "name": "expected_intervals",
+                      "expression": "`expected_intervals`"
+                    },
+                    {
+                      "name": "is_complete",
+                      "expression": "`is_complete`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "business_date",
+                    "displayName": "Day"
+                  },
+                  {
+                    "fieldName": "generation_intervals",
+                    "displayName": "Generation intervals"
+                  },
+                  {
+                    "fieldName": "price_intervals",
+                    "displayName": "Price intervals"
+                  },
+                  {
+                    "fieldName": "expected_intervals",
+                    "displayName": "Expected"
+                  },
+                  {
+                    "fieldName": "is_complete",
+                    "displayName": "Complete"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Data completeness, last 14 days",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 20,
+            "width": 12,
+            "height": 6
+          }
+        }
+      ]
+    }
+  ]
+}

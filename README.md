@@ -18,8 +18,10 @@ Open-Meteo API ─────────────────────�
                          Lakeflow pipeline
               bronze (Auto Loader) -> silver (cleaned, expectations) -> gold
                                     │
-                         Dashboard and analysis
+                 Dashboard and wind forecast (MLflow)
 ```
+
+A Databricks job runs every morning: it lands the new files, refreshes the pipeline and makes a new wind forecast.
 
 Databricks Free Edition can only reach a short list of websites, and the PSE API is not one of them. That is why a GitHub Actions workflow downloads the PSE reports every morning and commits them to this repo, and Databricks reads them from GitHub.
 
@@ -48,6 +50,15 @@ All tables are in Unity Catalog, catalog `workspace`.
 | gold | `hourly_profile` | average day by month and hour |
 | gold | `hourly_weather_energy` | hourly power data next to the weather |
 | gold | `data_quality_daily` | intervals received against intervals expected for every day |
+| gold | `wind_forecast` | predicted wind generation for the next two days, made by `03_wind_forecast` |
+
+## Wind forecast
+
+`databricks/03_wind_forecast.py` trains a gradient boosting model (scikit-learn) that predicts wind generation in Poland from the wind speed at 100 m in Gdańsk and Szczecin, the temperature, the hour and the month. It is tested on the last 30 days and compared with a simple baseline that always guesses the average. Parameters and errors are tracked in MLflow. After the test, the model is trained on all data and predicts the next two days from the Open-Meteo forecast.
+
+## Dashboard
+
+`dashboards/poland_power.lvdash.json` is an AI/BI dashboard built on the gold tables: share of wind and solar, prices, generation by source, price by hour and season, wind speed against wind generation, the wind forecast and data completeness. To use it, import the file in Databricks (Dashboards, Create dashboard, Import from file).
 
 ## Data quality
 
@@ -63,7 +74,10 @@ ingest/fetch_pse.py          downloads PSE reports (runs in GitHub Actions)
 databricks/00_setup.py       schemas and the landing volume
 databricks/01_land_pse.py    copies new PSE files from GitHub to the volume
 databricks/02_land_weather.py downloads weather to the volume
+databricks/03_wind_forecast.py wind forecast with scikit-learn and MLflow
+databricks/04_create_job.py  creates the daily job with the Databricks SDK
 pipeline/                    Lakeflow pipeline: bronze, silver, gold
+dashboards/                  AI/BI dashboard
 tests/                       pytest tests for the download script and the pipeline logic
 ```
 
@@ -71,7 +85,10 @@ tests/                       pytest tests for the download script and the pipeli
 
 1. Create a free Databricks account (Free Edition) and add this repo as a Git folder.
 2. Run `databricks/00_setup`, then `01_land_pse` and `02_land_weather`.
-3. Create a Lakeflow pipeline with the files in `pipeline/` as source code and run it.
+3. Create a Lakeflow pipeline called `poland-power-pipeline` with the files in `pipeline/` as source code and run it.
+4. Run `03_wind_forecast`.
+5. Run `04_create_job` to create the daily job `poland-power-daily`.
+6. Import the dashboard from `dashboards/`.
 
 To download PSE data locally:
 
@@ -92,6 +109,7 @@ python -m pytest -q
 - [x] Daily download of PSE data with GitHub Actions, backfill of 2026
 - [x] Landing volume and weather download
 - [x] Lakeflow pipeline with bronze, silver and gold tables and expectations
-- [ ] Daily Databricks job
-- [ ] Dashboard
-- [ ] Wind generation forecast from the weather
+- [x] Daily Databricks job
+- [x] Dashboard
+- [x] Wind generation forecast from the weather
+- [ ] Use the wind forecast as a feature for a price forecast

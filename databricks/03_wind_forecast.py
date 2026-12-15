@@ -40,6 +40,9 @@ print(f"train hours: {len(train)}, test hours: {len(test)}")
 # COMMAND ----------
 
 user = spark.sql("SELECT current_user()").first()[0]
+mlflow.set_tracking_uri("databricks")
+mlflow.set_registry_uri("databricks-uc")
+mlflow.autolog(disable=True)
 mlflow.set_experiment(f"/Users/{user}/poland-power-wind-forecast")
 
 with mlflow.start_run(run_name="gradient_boosting"):
