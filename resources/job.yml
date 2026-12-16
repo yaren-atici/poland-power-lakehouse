@@ -15,12 +15,13 @@ resources:
             notebook_path: ../databricks/01_land_pse.py
 
         - task_key: land_weather
+          depends_on:
+            - task_key: land_pse
           notebook_task:
             notebook_path: ../databricks/02_land_weather.py
 
         - task_key: refresh_pipeline
           depends_on:
-            - task_key: land_pse
             - task_key: land_weather
           pipeline_task:
             pipeline_id: ${resources.pipelines.poland_power_pipeline.id}

@@ -42,11 +42,11 @@ settings = jobs.JobSettings(
     name=JOB_NAME,
     tasks=[
         notebook_task("land_pse", "01_land_pse"),
-        notebook_task("land_weather", "02_land_weather"),
+        notebook_task("land_weather", "02_land_weather", after=["land_pse"]),
         jobs.Task(
             task_key="refresh_pipeline",
             pipeline_task=jobs.PipelineTask(pipeline_id=pipeline_id),
-            depends_on=[jobs.TaskDependency(task_key="land_pse"), jobs.TaskDependency(task_key="land_weather")],
+            depends_on=[jobs.TaskDependency(task_key="land_weather")],
         ),
         notebook_task("wind_forecast", "03_wind_forecast", after=["refresh_pipeline"]),
     ],
