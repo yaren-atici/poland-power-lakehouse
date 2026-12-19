@@ -107,29 +107,6 @@ databricks bundle deploy -t dev
 
 The `dev` target runs in development mode, so the job schedule is paused and the names get a prefix. `04_create_job.py` does the same for the job from inside a notebook.
 
-## Run it yourself
-
-1. Create a free Databricks account (Free Edition) and add this repo as a Git folder.
-2. Run `databricks/00_setup`, then `01_land_pse` and `02_land_weather`.
-3. Create a Lakeflow pipeline called `poland-power-pipeline` with the files in `pipeline/` as source code and run it.
-4. Run `03_wind_forecast`.
-5. Run `04_create_job` with the pipeline id to create the daily job `poland-power-daily`.
-6. Import the dashboard from `dashboards/`.
-
-To download PSE data locally:
-
-```
-pip install -r requirements.txt
-python ingest/fetch_pse.py 2026-12-01 2026-12-14
-```
-
-Tests (the pipeline tests need Java 17):
-
-```
-pip install -r requirements-dev.txt
-python -m pytest -q
-```
-
 ## Roadmap
 
 - [x] Daily download of PSE data with GitHub Actions, backfill of 2026
