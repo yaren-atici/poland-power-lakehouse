@@ -1,5 +1,7 @@
 # Poland Power Lakehouse
 
+[![CI](https://github.com/yaren-atici/poland-power-lakehouse/actions/workflows/ci.yml/badge.svg)](https://github.com/yaren-atici/poland-power-lakehouse/actions/workflows/ci.yml) [![Fetch PSE data](https://github.com/yaren-atici/poland-power-lakehouse/actions/workflows/fetch_pse.yml/badge.svg)](https://github.com/yaren-atici/poland-power-lakehouse/actions/workflows/fetch_pse.yml)
+
 A data platform on Databricks that follows the Polish power grid every day: how much electricity the country used, how much of it came from wind and solar, what it cost, and how the weather drove it.
 
 I built it to learn how a Lakehouse works on a real cloud platform, end to end: ingestion, medallion layers, data quality rules, scheduled jobs and a dashboard. Everything runs on free tools.
